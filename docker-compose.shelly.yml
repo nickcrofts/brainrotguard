@@ -1,0 +1,47 @@
+# BrainRotGuard on the home server. Installed by setup-shelly.sh.
+# Secrets and the LAN address live in .env next to this file, never in git.
+name: brainrotguard
+
+services:
+  brainrotguard:
+    build: .
+    image: brainrotguard:local
+    container_name: brainrotguard
+    restart: unless-stopped
+    ports:
+      - "8085:8080"  # 8080 is already taken on this server
+    # The app needs YouTube for search, so don't use the home network's DNS,
+    # which may block it.
+    dns:
+      - 1.1.1.1
+      - 1.0.0.1
+    environment:
+      - BRG_BOT_TOKEN=${BRG_BOT_TOKEN:?run setup-shelly.sh}
+      - BRG_ADMIN_CHAT_ID=${BRG_ADMIN_CHAT_ID:?run setup-shelly.sh}
+      - BRG_PIN=${BRG_PIN:?run setup-shelly.sh}
+      - BRG_BASE_URL=${BRG_BASE_URL:-}
+      - BRG_EMBED_HOST=${BRG_EMBED_HOST:-https://www.youtube-nocookie.com}
+    volumes:
+      - ./config.yaml:/app/config.yaml:ro
+      - brg_db:/app/db
+    # The entrypoint starts as root, fixes ownership of the database folder,
+    # then drops to appuser. It needs these three capabilities and no others.
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 1g
+    pids_limit: 256
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8080/login', timeout=5)"]
+      interval: 60s
+      timeout: 10s
+      start_period: 30s
+
+volumes:
+  brg_db:
