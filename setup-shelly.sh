@@ -26,7 +26,7 @@ telegram() {
 }
 
 ask_settings() {
-    local reply found id name
+    local reply code
 
     while :; do
         read -rsp "Telegram bot token (hidden as you paste): " BRG_BOT_TOKEN; echo
@@ -36,27 +36,29 @@ ask_settings() {
         echo "Telegram didn't accept that token. Try again."
     done
 
-    echo "Open your bot in Telegram, press Start and send it any message."
-    read -rp "Press Enter once you've sent it: "
-    found="$(telegram getUpdates | python3 -c '
-import json, sys
+    # Anyone can message the bot, and names can be faked, so the admin is
+    # whoever sends the one-time code shown only here.
+    code="$(python3 -c 'import secrets; print(secrets.token_hex(4))')"
+    BRG_ADMIN_CHAT_ID=""
+    echo "Open your bot in Telegram, press Start and send it this code: $code"
+    for _ in 1 2 3; do
+        read -rp "Press Enter once you've sent it: "
+        BRG_ADMIN_CHAT_ID="$(telegram getUpdates | CODE="$code" python3 -c '
+import json, os, sys
 try:
     updates = json.load(sys.stdin).get("result", [])
 except ValueError:
     updates = []
-for u in reversed(updates):
-    chat = (u.get("message") or {}).get("chat") or {}
-    if chat.get("type") == "private":
-        name = "".join(c for c in str(chat.get("first_name", "")) if c.isprintable())
-        print(chat["id"], name)
+for u in updates:
+    m = u.get("message") or {}
+    chat = m.get("chat") or {}
+    if chat.get("type") == "private" and str(m.get("text", "")).strip().lower() == os.environ["CODE"]:
+        print(chat["id"])
         break
 ')"
-    BRG_ADMIN_CHAT_ID=""
-    if [ -n "$found" ]; then
-        id="${found%% *}"; name="${found#* }"
-        read -rp "Found a message from $name (ID $id). Is that you? [y/n] " reply
-        [[ "$reply" =~ ^[Yy] ]] && BRG_ADMIN_CHAT_ID="$id"
-    fi
+        [ -z "$BRG_ADMIN_CHAT_ID" ] || { echo "Got it. Your chat ID is $BRG_ADMIN_CHAT_ID."; break; }
+        echo "That code hasn't arrived yet."
+    done
     until [[ "$BRG_ADMIN_CHAT_ID" =~ ^-?[0-9]+$ ]]; do
         read -rp "Your Telegram chat ID (a number): " BRG_ADMIN_CHAT_ID
     done
