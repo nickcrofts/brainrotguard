@@ -106,4 +106,5 @@ If you skip `config.yaml` entirely, everything falls back to environment variabl
 | `BRG_YOUTUBE_MAX_RESULTS` | Max search results | `10` |
 | `BRG_BASE_URL` | LAN URL for Telegram links (e.g. `http://192.168.1.100:8080`) | — |
 | `BRG_EMBED_HOST` | Player iframe origin (`https://www.youtube-nocookie.com` or `https://www.youtube.com`) — see [Player Embed Origin](#player-embed-origin) | `https://www.youtube-nocookie.com` |
+| `BRG_TRUST_PROXY` | Set to `true` only behind a reverse proxy that overwrites `X-Forwarded-For`. Otherwise clients can fake their address and dodge the PIN rate limit | `false` |
 | `BRG_DB_PATH` | SQLite database path | `db/videos.db` |

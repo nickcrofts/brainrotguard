@@ -3,6 +3,8 @@
 Neutral module with no imports from web.* — safe for all web modules to import.
 """
 
+import os
+
 from fastapi import Request
 from fastapi.templating import Jinja2Templates
 from jinja2 import pass_context
@@ -21,7 +23,14 @@ templates = Jinja2Templates(directory=str(templates_dir))
 
 
 def _rate_limit_key(request: Request) -> str:
-    """Prefer proxy-forwarded client IPs when present."""
+    """Client address for rate limiting.
+
+    Forwarded headers are set by the client, so trusting them on a directly
+    exposed port lets anyone dodge the PIN limit by changing a header. Only use
+    them when BRG_TRUST_PROXY=true, behind a proxy that overwrites them.
+    """
+    if os.environ.get("BRG_TRUST_PROXY", "").strip().lower() != "true":
+        return get_remote_address(request)
     forwarded_for = request.headers.get("x-forwarded-for", "")
     if forwarded_for:
         client_ip = forwarded_for.split(",", 1)[0].strip()

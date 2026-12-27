@@ -137,6 +137,8 @@ class BrainRotGuard:
             host=self.config.web.host,
             port=self.config.web.port,
             log_level=logging.getLevelName(uvi_level).lower(),
+            # web.shared decides whether to trust forwarded headers (BRG_TRUST_PROXY)
+            proxy_headers=False,
         )
         server = uvicorn.Server(config)
 

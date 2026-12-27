@@ -372,7 +372,20 @@ class TestPageLoads:
 
 
 class TestLimiterKey:
-    def test_prefers_forwarded_for_header(self):
+    def test_ignores_forwarded_headers_by_default(self, monkeypatch):
+        monkeypatch.delenv("BRG_TRUST_PROXY", raising=False)
+        request = StarletteRequest({
+            "type": "http",
+            "headers": [
+                (b"x-forwarded-for", b"203.0.113.10"),
+                (b"x-real-ip", b"198.51.100.7"),
+            ],
+            "client": ("192.0.2.5", 1234),
+        })
+        assert _rate_limit_key(request) == "192.0.2.5"
+
+    def test_prefers_forwarded_for_header(self, monkeypatch):
+        monkeypatch.setenv("BRG_TRUST_PROXY", "true")
         request = StarletteRequest({
             "type": "http",
             "headers": [
@@ -383,7 +396,8 @@ class TestLimiterKey:
         })
         assert _rate_limit_key(request) == "203.0.113.10"
 
-    def test_falls_back_to_real_ip_and_client(self):
+    def test_falls_back_to_real_ip_and_client(self, monkeypatch):
+        monkeypatch.setenv("BRG_TRUST_PROXY", "true")
         request = StarletteRequest({
             "type": "http",
             "headers": [(b"x-real-ip", b"198.51.100.7")],
